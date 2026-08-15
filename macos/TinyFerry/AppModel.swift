@@ -13,7 +13,6 @@ struct RecentTransfer: Identifiable, Hashable {
 
 @MainActor
 final class AppModel: ObservableObject {
-    private static let historyClearedAtKey = "historyClearedAt"
     @Published private(set) var recentTransfers: [RecentTransfer] = []
     @Published private(set) var outgoingTransfers: [OutgoingFile] = []
     @Published private(set) var isListening = false
@@ -60,19 +59,10 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.activateFileViewerSelecting([transfer.url])
     }
 
-    func open(_ transfer: RecentTransfer) {
-        NSWorkspace.shared.open(transfer.url)
-    }
-
     func revealInbox() {
         let folder = FileStore.inboxRootURL()
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         NSWorkspace.shared.open(folder)
-    }
-
-    func clearHistory() {
-        recentTransfers = []
-        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.historyClearedAtKey)
     }
 
     func chooseOutgoingFiles() {
@@ -132,11 +122,7 @@ final class AppModel: ObservableObject {
     }
 
     private func recordReceivedFile(_ url: URL) {
-        recentTransfers.insert(
-            RecentTransfer(id: UUID(), url: url, receivedAt: Date()),
-            at: 0
-        )
-        recentTransfers = Array(recentTransfers.prefix(20))
+        recentTransfers = [RecentTransfer(id: UUID(), url: url, receivedAt: Date())]
         receivePopup.show(url: url)
 
         let content = UNMutableNotificationContent()
@@ -148,9 +134,7 @@ final class AppModel: ObservableObject {
     }
 
     private func loadRecentTransfers() {
-        let clearedAt = UserDefaults.standard.double(forKey: Self.historyClearedAtKey)
-        recentTransfers = FileStore.recentFiles(limit: 20)
-            .filter { clearedAt == 0 || $0.date.timeIntervalSince1970 > clearedAt }
+        recentTransfers = FileStore.recentFiles(limit: 1)
             .map {
             RecentTransfer(id: UUID(), url: $0.url, receivedAt: $0.date)
         }

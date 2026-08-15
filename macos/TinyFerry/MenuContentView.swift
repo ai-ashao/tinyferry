@@ -167,8 +167,6 @@ struct MenuContentView: View {
 
     private var footer: some View {
         HStack {
-            Button("清空记录") { model.clearHistory() }
-                .disabled(model.recentTransfers.isEmpty)
             Spacer()
             Button("退出 TinyFerry") { NSApplication.shared.terminate(nil) }
         }
