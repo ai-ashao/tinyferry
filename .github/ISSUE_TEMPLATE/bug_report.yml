@@ -31,4 +31,3 @@ body:
     attributes:
       label: Relevant logs
       render: shell
-

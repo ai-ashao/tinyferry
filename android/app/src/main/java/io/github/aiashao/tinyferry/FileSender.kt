@@ -109,4 +109,3 @@ class FileSender(private val context: Context) {
 }
 
 class TransferCancelledException : Exception("Transfer cancelled")
-

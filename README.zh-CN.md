@@ -56,4 +56,3 @@ Mac 会生成随机配对令牌并显示为二维码。Android 在本地保存 M
 ## 许可证
 
 MIT © TinyFerry contributors
-

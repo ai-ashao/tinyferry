@@ -59,4 +59,3 @@ class PairingStore(context: Context) {
         const val KEY = "receiver"
     }
 }
-

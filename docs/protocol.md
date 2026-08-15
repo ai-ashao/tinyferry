@@ -70,4 +70,3 @@ Content-Type: application/json
 ## Discovery
 
 The receiver advertises `_tinyferry._tcp` using Bonjour. The QR payload is the authoritative fallback when multicast discovery is unavailable.
-

@@ -141,4 +141,3 @@ private struct FileThumbnail: View {
             .frame(width: 28, height: 28)
     }
 }
-

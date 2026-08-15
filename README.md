@@ -56,4 +56,3 @@ Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING
 ## License
 
 MIT © TinyFerry contributors
-

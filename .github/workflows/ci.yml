@@ -47,4 +47,3 @@ jobs:
       - name: Build and test
         working-directory: android
         run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
-

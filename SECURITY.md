@@ -14,4 +14,3 @@ Please use GitHub's private vulnerability reporting feature rather than opening 
 - Development builds use HTTP on the local network and are not end-to-end encrypted.
 - A malicious party with access to the pairing QR code or stored token can impersonate the paired phone.
 - TinyFerry should currently be used only on trusted local networks.
-

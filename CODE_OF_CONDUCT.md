@@ -13,4 +13,3 @@ Be respectful, give constructive feedback, accept responsibility, and focus on w
 Project maintainers may remove, edit, or reject contributions and interactions that violate this code. Report incidents privately through the repository owner's GitHub profile contact options.
 
 This code is adapted from the Contributor Covenant, version 2.1.
-

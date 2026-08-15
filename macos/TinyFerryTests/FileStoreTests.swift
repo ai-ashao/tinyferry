@@ -13,4 +13,3 @@ struct FileStoreTests {
         #expect(FileStore.sanitizedFilename("Screenshot%202026.png") == "Screenshot 2026.png")
     }
 }
-

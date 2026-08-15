@@ -9,4 +9,3 @@ Thanks for helping improve TinyFerry.
 5. Never commit pairing tokens, signing keys, local SDK paths, or received files.
 
 By contributing, you agree that your contribution is licensed under the MIT License.
-
