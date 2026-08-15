@@ -10,12 +10,65 @@ struct MenuContentView: View {
             header
             pairingSection
             Divider()
+            outgoingSection
+            Divider()
             recentSection
             Divider()
             footer
         }
         .padding(16)
         .frame(width: 360)
+    }
+
+    private var outgoingSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("发送到 Android")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Button("选择文件") { model.chooseOutgoingFiles() }
+                    .buttonStyle(.link)
+            }
+
+            if model.outgoingTransfers.isEmpty {
+                Label("拖入文件，然后在 Android 上点击接收", systemImage: "arrow.down.doc")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .center)
+                    .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
+                    .dropDestination(for: URL.self) { urls, _ in
+                        model.queueOutgoingFiles(urls)
+                    }
+            } else {
+                VStack(spacing: 4) {
+                    ForEach(model.outgoingTransfers.prefix(4)) { file in
+                        HStack(spacing: 9) {
+                            FileThumbnail(url: file.url)
+                            Text(file.displayName)
+                                .font(.caption.weight(.medium))
+                                .lineLimit(1)
+                            Spacer()
+                            Button {
+                                model.removeOutgoingFile(file)
+                            } label: {
+                                Image(systemName: "xmark.circle")
+                            }
+                            .buttonStyle(.plain)
+                            .help("从待发送列表移除")
+                        }
+                        .padding(.vertical, 3)
+                    }
+                    if model.outgoingTransfers.count > 4 {
+                        Text("另有 \(model.outgoingTransfers.count - 4) 个文件")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            model.queueOutgoingFiles(urls)
+        }
     }
 
     private var header: some View {

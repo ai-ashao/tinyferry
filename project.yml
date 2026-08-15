@@ -31,6 +31,7 @@ targets:
       - path: macos/TinyFerryTests
       - path: macos/TinyFerry/FileStore.swift
       - path: macos/TinyFerry/HTTPRequest.swift
+      - path: macos/TinyFerry/OutgoingFileStore.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

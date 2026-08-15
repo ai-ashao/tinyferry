@@ -1,6 +1,8 @@
 package io.github.aiashao.tinyferry
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -30,6 +32,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var receiverText: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var primaryButton: Button
+    private lateinit var receiveButton: Button
     private lateinit var secondaryButton: Button
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -49,6 +52,14 @@ class MainActivity : ComponentActivity() {
             pendingUris = uris
             isShareFlow = false
             startTransferIfReady()
+        }
+    }
+
+    private val storagePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            pairingStore.load()?.let(::startReceiving)
+        } else {
+            statusText.text = "需要存储权限才能保存 Mac 文件"
         }
     }
 
@@ -91,7 +102,7 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER
         }
         val subtitle = TextView(this).apply {
-            text = "直接发送文件到 Mac"
+            text = "手机与 Mac 局域网互传"
             textSize = 15f
             setTextColor(Color.rgb(100, 116, 139))
             gravity = Gravity.CENTER
@@ -116,6 +127,11 @@ class MainActivity : ComponentActivity() {
             isAllCaps = false
             setOnClickListener { handlePrimaryAction() }
         }
+        receiveButton = Button(this).apply {
+            isAllCaps = false
+            text = "接收 Mac 文件"
+            setOnClickListener { handleReceiveAction() }
+        }
         secondaryButton = Button(this).apply {
             isAllCaps = false
             setOnClickListener { handleSecondaryAction() }
@@ -129,6 +145,7 @@ class MainActivity : ComponentActivity() {
         container.addView(statusText, fullWidth)
         container.addView(progressBar, fullWidth)
         container.addView(primaryButton, fullWidth)
+        container.addView(receiveButton, fullWidth)
         container.addView(secondaryButton, fullWidth)
 
         val scroll = ScrollView(this).apply { addView(container) }
@@ -149,18 +166,21 @@ class MainActivity : ComponentActivity() {
                 "${pendingUris.size} 个文件等待发送"
             }
             primaryButton.text = if (receiver == null) "扫描 Mac 二维码" else "立即发送"
+            receiveButton.visibility = View.GONE
             secondaryButton.text = "取消"
         } else {
             statusText.text = if (receiver == null) {
                 "在 Mac 上打开 TinyFerry，然后扫描配对码。"
             } else {
-                "分享截图、照片、视频或文件时，选择 TinyFerry 即可发送。"
+                "可以选择文件发送到 Mac，也可接收 Mac 的待发送文件。"
             }
-            primaryButton.text = if (receiver == null) "扫描 Mac 二维码" else "选择文件"
+            primaryButton.text = if (receiver == null) "扫描 Mac 二维码" else "选择文件发送"
+            receiveButton.visibility = if (receiver == null) View.GONE else View.VISIBLE
             secondaryButton.text = if (receiver == null) "" else "配对其他 Mac"
             secondaryButton.visibility = if (receiver == null) View.GONE else View.VISIBLE
         }
         primaryButton.isEnabled = true
+        receiveButton.isEnabled = true
         secondaryButton.isEnabled = true
     }
 
@@ -188,6 +208,58 @@ class MainActivity : ComponentActivity() {
             }
         } else {
             launchScanner()
+        }
+    }
+
+    private fun handleReceiveAction() {
+        val receiver = pairingStore.load() ?: return
+        if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
+        startReceiving(receiver)
+    }
+
+    private fun startReceiving(receiver: PairedReceiver) {
+        cancelled.set(false)
+        showBusy("正在查找待接收文件…")
+        receiverText.text = "正在从 ${receiver.name} 接收"
+        executor.execute {
+            val macReceiver = MacReceiver(this)
+            runCatching {
+                val files = macReceiver.list(receiver)
+                if (files.isEmpty()) return@runCatching 0
+                macReceiver.receiveAll(
+                    receiver = receiver,
+                    files = files,
+                    cancelled = cancelled,
+                    onFile = { index, total, name ->
+                        mainHandler.post { statusText.text = "正在接收 $index/$total：$name" }
+                    },
+                    onProgress = { received, total ->
+                        val progress = ((received.toDouble() / total) * 1_000).roundToInt().coerceIn(0, 1_000)
+                        mainHandler.post { progressBar.progress = progress }
+                    },
+                )
+                files.size
+            }.onSuccess { count ->
+                mainHandler.post {
+                    if (count == 0) {
+                        renderIdleState()
+                        statusText.text = "Mac 当前没有待接收文件"
+                    } else {
+                        progressBar.progress = 1_000
+                        statusText.text = "已从 ${receiver.name} 接收 $count 个文件"
+                        Toast.makeText(this, "已接收 $count 个文件", Toast.LENGTH_SHORT).show()
+                        mainHandler.postDelayed({ renderIdleState() }, 1_500)
+                    }
+                }
+            }.onFailure { error ->
+                mainHandler.post {
+                    renderIdleState()
+                    statusText.text = if (error is TransferCancelledException) "已取消传输" else "接收失败：${error.userMessage()}"
+                }
+            }
         }
     }
 
@@ -295,6 +367,7 @@ class MainActivity : ComponentActivity() {
         progressBar.visibility = View.VISIBLE
         progressBar.progress = 0
         primaryButton.isEnabled = false
+        receiveButton.visibility = View.GONE
         secondaryButton.visibility = View.VISIBLE
         secondaryButton.isEnabled = true
         secondaryButton.text = "取消"
@@ -324,4 +397,5 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun Throwable.userMessage(): String = localizedMessage?.takeIf { it.isNotBlank() } ?: javaClass.simpleName
+
 }

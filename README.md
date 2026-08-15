@@ -1,6 +1,6 @@
 # TinyFerry
 
-TinyFerry is a small, local-first bridge for sending screenshots, photos, videos, and files from Android to macOS. Share a file on Android, choose TinyFerry, and it arrives in a dated folder on your Mac.
+TinyFerry is a small, local-first bridge for moving screenshots, photos, videos, and files between Android and macOS. Share a file from Android to the Mac, or queue files on the Mac and receive them while TinyFerry is open on Android.
 
 [简体中文](README.zh-CN.md)
 
@@ -9,17 +9,24 @@ TinyFerry is a small, local-first bridge for sending screenshots, photos, videos
 
 ## Why TinyFerry?
 
-- Send directly from Android's system share sheet.
-- Receive from a lightweight macOS menu bar app.
+- Send from Android's system share sheet or file picker.
+- Queue files from the lightweight macOS menu bar app, then receive them on Android.
 - Keep transfers on your local network—no account and no cloud relay.
-- Pair once with a QR code, then send to the trusted Mac in one tap.
+- Pair once with a QR code, then transfer in either direction without pairing again.
 - Find recent files quickly and drag them into Codex or another app.
+
+## How it works
+
+- **Android → Mac:** share or select files in Android. They are saved under `Downloads/TinyFerry/YYYY-MM-DD` on the Mac.
+- **Mac → Android:** choose or drag files into TinyFerry's menu, open TinyFerry on Android, and tap **Receive Mac files**. Images go to `Pictures/TinyFerry`, videos to `Movies/TinyFerry`, audio to `Music/TinyFerry`, and other files to `Downloads/TinyFerry`.
+
+The Mac outbox is intentionally temporary: it keeps references to the original files in memory, clears when the Mac app exits, and removes an item after Android confirms it was saved.
 
 ## Repository layout
 
 ```text
-android/   Android sender
-macos/     macOS menu bar receiver
+android/   Android sender and foreground receiver
+macos/     macOS menu bar receiver and outbox
 docs/      protocol and architecture notes
 ```
 

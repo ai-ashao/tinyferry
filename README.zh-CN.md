@@ -1,6 +1,6 @@
 # TinyFerry
 
-TinyFerry 是一个轻量、局域网优先的 Android 到 macOS 文件投递工具。在 Android 中分享截图、照片、视频或普通文件，选择 TinyFerry，文件便会进入 Mac 上按日期整理的文件夹。
+TinyFerry 是一个轻量、局域网优先的 Android 与 macOS 双向文件传输工具。你可以从 Android 分享文件到 Mac，也可以在 Mac 上把文件加入待发送列表，再用前台打开的 Android 应用接收。
 
 [English](README.md)
 
@@ -9,17 +9,24 @@ TinyFerry 是一个轻量、局域网优先的 Android 到 macOS 文件投递工
 
 ## 为什么做 TinyFerry？
 
-- 从 Android 系统分享菜单直接发送。
-- 通过轻量的 macOS 菜单栏应用接收。
+- 从 Android 系统分享菜单或文件选择器发送。
+- 在轻量的 macOS 菜单栏应用中加入文件，再由 Android 主动接收。
 - 文件只走局域网，无账号、无云端中转。
-- 首次扫码配对，之后一键发送到可信 Mac。
+- 首次扫码配对，之后双向传输都不需要重新配对。
 - 在 Mac 上快速找到最近文件，并拖入 Codex 或其他应用。
+
+## 使用方式
+
+- **Android → Mac：**在 Android 中分享或选择文件，文件会保存到 Mac 的 `下载/TinyFerry/YYYY-MM-DD`。
+- **Mac → Android：**在 TinyFerry 菜单中选择或拖入文件，前台打开 Android 端并点击“接收 Mac 文件”。图片保存到 `Pictures/TinyFerry`，视频保存到 `Movies/TinyFerry`，音频保存到 `Music/TinyFerry`，其他文件保存到 `Downloads/TinyFerry`。
+
+Mac 待发送列表是临时队列：只在内存中引用原文件，退出 Mac 应用后会清空；Android 保存成功并确认后，对应项目会自动移除。
 
 ## 仓库结构
 
 ```text
-android/   Android 发送端
-macos/     macOS 菜单栏接收端
+android/   Android 发送端与前台接收端
+macos/     macOS 菜单栏接收端与待发送队列
 docs/      协议与架构说明
 ```
 

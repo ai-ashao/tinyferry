@@ -15,6 +15,7 @@ struct RecentTransfer: Identifiable, Hashable {
 final class AppModel: ObservableObject {
     private static let historyClearedAtKey = "historyClearedAt"
     @Published private(set) var recentTransfers: [RecentTransfer] = []
+    @Published private(set) var outgoingTransfers: [OutgoingFile] = []
     @Published private(set) var isListening = false
     @Published private(set) var statusMessage = "正在启动接收服务…"
 
@@ -24,6 +25,7 @@ final class AppModel: ObservableObject {
 
     private var server: TransferServer?
     private let receivePopup = ReceivePopupController()
+    private let outgoingStore = OutgoingFileStore()
 
     init() {
         token = PairingTokenStore.loadOrCreate()
@@ -73,13 +75,41 @@ final class AppModel: ObservableObject {
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.historyClearedAtKey)
     }
 
+    func chooseOutgoingFiles() {
+        let panel = NSOpenPanel()
+        panel.title = "选择要发送到 Android 的文件"
+        panel.prompt = "添加"
+        panel.allowsMultipleSelection = true
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK else { return }
+        queueOutgoingFiles(panel.urls)
+    }
+
+    @discardableResult
+    func queueOutgoingFiles(_ urls: [URL]) -> Bool {
+        let added = outgoingStore.add(urls: urls)
+        outgoingTransfers = outgoingStore.allFiles()
+        return !added.isEmpty
+    }
+
+    func removeOutgoingFile(_ file: OutgoingFile) {
+        outgoingStore.remove(id: file.id)
+        outgoingTransfers = outgoingStore.allFiles()
+    }
+
     func retryServer() {
         server?.stop()
         startServer()
     }
 
     private func startServer() {
-        let receiver = TransferServer(port: port, token: token, deviceName: deviceName)
+        let receiver = TransferServer(
+            port: port,
+            token: token,
+            deviceName: deviceName,
+            outgoingStore: outgoingStore
+        )
         receiver.onStateChange = { [weak self] listening, message in
             Task { @MainActor in
                 self?.isListening = listening
@@ -89,6 +119,12 @@ final class AppModel: ObservableObject {
         receiver.onReceive = { [weak self] url in
             Task { @MainActor in
                 self?.recordReceivedFile(url)
+            }
+        }
+        receiver.onOutboxChange = { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.outgoingTransfers = self.outgoingStore.allFiles()
             }
         }
         server = receiver

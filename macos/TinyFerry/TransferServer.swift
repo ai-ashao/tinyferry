@@ -4,21 +4,25 @@ import Network
 final class TransferServer: @unchecked Sendable {
     typealias StateHandler = @Sendable (Bool, String) -> Void
     typealias ReceiveHandler = @Sendable (URL) -> Void
+    typealias OutboxChangeHandler = @Sendable () -> Void
 
     var onStateChange: StateHandler?
     var onReceive: ReceiveHandler?
+    var onOutboxChange: OutboxChangeHandler?
 
     private let port: UInt16
     private let token: String
     private let deviceName: String
+    private let outgoingStore: OutgoingFileStore
     private let queue = DispatchQueue(label: "io.github.ai-ashao.tinyferry.server")
     private var listener: NWListener?
-    private var sessions: [UUID: UploadSession] = [:]
+    private var sessions: [UUID: TransferSession] = [:]
 
-    init(port: UInt16, token: String, deviceName: String) {
+    init(port: UInt16, token: String, deviceName: String, outgoingStore: OutgoingFileStore) {
         self.port = port
         self.token = token
         self.deviceName = deviceName
+        self.outgoingStore = outgoingStore
     }
 
     func start() {
@@ -61,12 +65,14 @@ final class TransferServer: @unchecked Sendable {
 
     private func accept(_ connection: NWConnection) {
         let identifier = UUID()
-        let session = UploadSession(
+        let session = TransferSession(
             connection: connection,
             token: token,
             deviceName: deviceName,
+            outgoingStore: outgoingStore,
             queue: queue,
             onReceive: onReceive,
+            onOutboxChange: onOutboxChange,
             onFinish: { [weak self] in
                 self?.sessions[identifier] = nil
             }
@@ -76,12 +82,14 @@ final class TransferServer: @unchecked Sendable {
     }
 }
 
-private final class UploadSession: @unchecked Sendable {
+private final class TransferSession: @unchecked Sendable {
     private let connection: NWConnection
     private let token: String
     private let deviceName: String
+    private let outgoingStore: OutgoingFileStore
     private let queue: DispatchQueue
     private let onReceive: TransferServer.ReceiveHandler?
+    private let onOutboxChange: TransferServer.OutboxChangeHandler?
     private let onFinish: @Sendable () -> Void
 
     private var buffer = Data()
@@ -91,21 +99,26 @@ private final class UploadSession: @unchecked Sendable {
     private var temporaryURL: URL?
     private var destinationURL: URL?
     private var fileHandle: FileHandle?
+    private var downloadHandle: FileHandle?
     private var finished = false
 
     init(
         connection: NWConnection,
         token: String,
         deviceName: String,
+        outgoingStore: OutgoingFileStore,
         queue: DispatchQueue,
         onReceive: TransferServer.ReceiveHandler?,
+        onOutboxChange: TransferServer.OutboxChangeHandler?,
         onFinish: @escaping @Sendable () -> Void
     ) {
         self.connection = connection
         self.token = token
         self.deviceName = deviceName
+        self.outgoingStore = outgoingStore
         self.queue = queue
         self.onReceive = onReceive
+        self.onOutboxChange = onOutboxChange
         self.onFinish = onFinish
     }
 
@@ -118,9 +131,12 @@ private final class UploadSession: @unchecked Sendable {
     }
 
     func stop() {
-        guard !finished else { return }
-        finished = true
-        cleanupTemporaryFile()
+        if !finished {
+            finished = true
+            cleanupTemporaryFile()
+        }
+        try? downloadHandle?.close()
+        downloadHandle = nil
         connection.cancel()
     }
 
@@ -130,7 +146,7 @@ private final class UploadSession: @unchecked Sendable {
             if let data, !data.isEmpty { consume(data) }
             if let error { fail(status: 500, message: error.localizedDescription); return }
             if isComplete {
-                if request?.method == "POST", receivedBytes != expectedBytes {
+                if request?.method == "POST", request?.path == "/v1/files", receivedBytes != expectedBytes {
                     fail(status: 400, message: "文件尚未完整接收，传输已中断")
                 }
                 return
@@ -167,6 +183,25 @@ private final class UploadSession: @unchecked Sendable {
             respond(status: 200, reason: "OK", json: "{\"name\":\"\(escapedName)\",\"version\":1}")
             return false
         }
+        if head.method == "GET", head.path == "/v1/outbox" {
+            respondOutbox()
+            return false
+        }
+        if head.path.hasPrefix("/v1/outbox/"), let identifier = outboxIdentifier(from: head.path) {
+            if head.method == "GET" {
+                sendOutgoingFile(identifier: identifier)
+                return false
+            }
+            if head.method == "DELETE" {
+                guard outgoingStore.remove(id: identifier) else {
+                    fail(status: 404, message: "待接收文件不存在")
+                    return false
+                }
+                onOutboxChange?()
+                respond(status: 200, reason: "OK", json: "{\"ok\":true}")
+                return false
+            }
+        }
         guard head.method == "POST", head.path == "/v1/files" else {
             fail(status: 404, message: "不支持该传输接口")
             return false
@@ -202,7 +237,7 @@ private final class UploadSession: @unchecked Sendable {
     }
 
     private func writeBody(_ data: Data) {
-        guard request?.method == "POST", !finished else { return }
+        guard request?.method == "POST", request?.path == "/v1/files", !finished else { return }
         let remaining = expectedBytes - receivedBytes
         guard remaining >= 0, Int64(data.count) <= remaining else {
             fail(status: 400, message: "接收到的数据超过声明的文件大小")
@@ -236,6 +271,97 @@ private final class UploadSession: @unchecked Sendable {
         }
     }
 
+    private func respondOutbox() {
+        do {
+            let body = try JSONEncoder().encode(outgoingStore.descriptors())
+            respond(status: 200, reason: "OK", contentType: "application/json", body: body)
+        } catch {
+            fail(status: 500, message: "无法读取待发送列表")
+        }
+    }
+
+    private func outboxIdentifier(from path: String) -> UUID? {
+        let prefix = "/v1/outbox/"
+        guard path.hasPrefix(prefix) else { return nil }
+        return UUID(uuidString: String(path.dropFirst(prefix.count)))
+    }
+
+    private func sendOutgoingFile(identifier: UUID) {
+        guard let outgoing = outgoingStore.file(id: identifier) else {
+            fail(status: 404, message: "待接收文件不存在")
+            return
+        }
+        do {
+            downloadHandle = try FileHandle(forReadingFrom: outgoing.url)
+            expectedBytes = outgoing.size
+            receivedBytes = 0
+            finished = true
+            let header = "HTTP/1.1 200 OK\r\nContent-Type: \(outgoing.mimeType)\r\nContent-Length: \(outgoing.size)\r\nConnection: close\r\n\r\n"
+            connection.send(
+                content: Data(header.utf8),
+                contentContext: .defaultMessage,
+                isComplete: false,
+                completion: .contentProcessed { [weak self] error in
+                    guard let self else { return }
+                    if error == nil {
+                        sendNextFileChunk()
+                    } else {
+                        finishDownload()
+                    }
+                }
+            )
+        } catch {
+            fail(status: 500, message: "无法打开待发送文件")
+        }
+    }
+
+    private func sendNextFileChunk() {
+        do {
+            let remaining = expectedBytes - receivedBytes
+            guard remaining > 0 else {
+                finishDownloadResponse()
+                return
+            }
+            let chunkSize = min(64 * 1_024, Int(remaining))
+            guard let chunk = try downloadHandle?.read(upToCount: chunkSize), !chunk.isEmpty else {
+                finishDownload()
+                return
+            }
+            receivedBytes += Int64(chunk.count)
+            connection.send(
+                content: chunk,
+                contentContext: .defaultMessage,
+                isComplete: false,
+                completion: .contentProcessed { [weak self] error in
+                    guard let self else { return }
+                    if error == nil {
+                        sendNextFileChunk()
+                    } else {
+                        finishDownload()
+                    }
+                }
+            )
+        } catch {
+            finishDownload()
+        }
+    }
+
+    private func finishDownloadResponse() {
+        connection.send(
+            content: nil,
+            contentContext: .defaultMessage,
+            isComplete: true,
+            completion: .contentProcessed { [weak self] _ in self?.finishDownload() }
+        )
+    }
+
+    private func finishDownload() {
+        try? downloadHandle?.close()
+        downloadHandle = nil
+        connection.cancel()
+        onFinish()
+    }
+
     private func fail(status: Int, message: String) {
         cleanupTemporaryFile()
         let escaped = message.replacingOccurrences(of: "\"", with: "\\\"")
@@ -243,10 +369,13 @@ private final class UploadSession: @unchecked Sendable {
     }
 
     private func respond(status: Int, reason: String, json: String) {
+        respond(status: status, reason: reason, contentType: "application/json", body: Data(json.utf8))
+    }
+
+    private func respond(status: Int, reason: String, contentType: String, body: Data) {
         guard !finished else { return }
         finished = true
-        let body = Data(json.utf8)
-        let header = "HTTP/1.1 \(status) \(reason)\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+        let header = "HTTP/1.1 \(status) \(reason)\r\nContent-Type: \(contentType)\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
         var response = Data(header.utf8)
         response.append(body)
         connection.send(content: response, completion: .contentProcessed { [weak self] _ in
