@@ -123,7 +123,7 @@ struct MenuContentView: View {
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("最近文件")
+                Text("最近接收")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button("打开接收文件夹") { model.revealInbox() }
@@ -135,12 +135,8 @@ struct MenuContentView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 54, alignment: .center)
-            } else {
-                VStack(spacing: 4) {
-                    ForEach(model.recentTransfers.prefix(6)) { transfer in
-                        recentRow(transfer)
-                    }
-                }
+            } else if let latestTransfer = model.recentTransfers.first {
+                recentRow(latestTransfer)
             }
         }
     }
@@ -152,18 +148,17 @@ struct MenuContentView: View {
                 Text(transfer.displayName)
                     .font(.caption.weight(.medium))
                     .lineLimit(1)
+                Text("点击在访达中显示")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
             Spacer()
-            Button {
-                model.reveal(transfer)
-            } label: {
-                Image(systemName: "folder")
-            }
-            .buttonStyle(.plain)
-            .help("在访达中显示")
+            Image(systemName: "chevron.right")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.tertiary)
         }
         .contentShape(Rectangle())
-        .onTapGesture { model.open(transfer) }
+        .onTapGesture { model.reveal(transfer) }
         .onDrag {
             NSItemProvider(contentsOf: transfer.url) ?? NSItemProvider(object: transfer.url as NSURL)
         }
