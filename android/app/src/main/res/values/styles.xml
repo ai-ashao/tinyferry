@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.TinyFerry" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/tinyferry_blue</item>
+        <item name="colorPrimaryDark">@color/tinyferry_blue_dark</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/tinyferry_surface</item>
+        <item name="android:windowBackground">@color/tinyferry_surface</item>
+    </style>
+</resources>
+

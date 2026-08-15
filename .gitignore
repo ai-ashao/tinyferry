@@ -1,0 +1,11 @@
+.DS_Store
+.idea/
+.gradle/
+**/build/
+DerivedData/
+TinyFerry.xcodeproj/
+*.xcuserstate
+xcuserdata/
+local.properties
+.android-sdk/
+.swiftpm/
