@@ -23,6 +23,7 @@ final class AppModel: ObservableObject {
     let deviceName: String
 
     private var server: TransferServer?
+    private let receivePopup = ReceivePopupController()
 
     init() {
         token = PairingTokenStore.loadOrCreate()
@@ -100,6 +101,7 @@ final class AppModel: ObservableObject {
             at: 0
         )
         recentTransfers = Array(recentTransfers.prefix(20))
+        receivePopup.show(url: url)
 
         let content = UNMutableNotificationContent()
         content.title = "已收到文件"
