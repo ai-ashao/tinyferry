@@ -16,7 +16,7 @@ final class AppModel: ObservableObject {
     private static let historyClearedAtKey = "historyClearedAt"
     @Published private(set) var recentTransfers: [RecentTransfer] = []
     @Published private(set) var isListening = false
-    @Published private(set) var statusMessage = "Starting receiver…"
+    @Published private(set) var statusMessage = "正在启动接收服务…"
 
     let port: UInt16 = 53_317
     let token: String
@@ -33,7 +33,7 @@ final class AppModel: ObservableObject {
     }
 
     var localAddress: String {
-        LocalNetworkAddress.preferredIPv4Address() ?? "No LAN address"
+        LocalNetworkAddress.preferredIPv4Address() ?? "无局域网地址"
     }
 
     var pairingPayload: String? {
@@ -102,7 +102,7 @@ final class AppModel: ObservableObject {
         recentTransfers = Array(recentTransfers.prefix(20))
 
         let content = UNMutableNotificationContent()
-        content.title = "File received"
+        content.title = "已收到文件"
         content.body = url.lastPathComponent
         content.sound = .default
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)

@@ -32,7 +32,7 @@ struct MenuContentView: View {
             }
             Spacer()
             if !model.isListening {
-                Button("Retry") { model.retryServer() }
+                Button("重试") { model.retryServer() }
             }
         }
     }
@@ -45,11 +45,11 @@ struct MenuContentView: View {
                     .interpolation(.none)
                     .resizable()
                     .frame(width: 128, height: 128)
-                    .accessibilityLabel("Pairing QR code")
+                    .accessibilityLabel("配对二维码")
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Pair Android")
+                    Text("配对 Android")
                         .font(.subheadline.weight(.semibold))
-                    Text("Open TinyFerry on Android and scan this code once.")
+                    Text("在 Android 上打开 TinyFerry，扫描一次即可完成配对。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Label("\(model.localAddress):\(model.port)", systemImage: "network")
@@ -59,9 +59,9 @@ struct MenuContentView: View {
             }
         } else {
             ContentUnavailableView(
-                "No local address",
+                "未找到局域网地址",
                 systemImage: "wifi.exclamationmark",
-                description: Text("Connect this Mac to Wi-Fi, then try again.")
+                description: Text("请将这台 Mac 连接到 Wi-Fi，然后重试。")
             )
             .frame(height: 120)
         }
@@ -70,15 +70,15 @@ struct MenuContentView: View {
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Recent files")
+                Text("最近文件")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
-                Button("Open inbox") { model.revealInbox() }
+                Button("打开接收文件夹") { model.revealInbox() }
                     .buttonStyle(.link)
             }
 
             if model.recentTransfers.isEmpty {
-                Text("Files sent from Android will appear here.")
+                Text("从 Android 发送的文件会显示在这里。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 54, alignment: .center)
@@ -107,7 +107,7 @@ struct MenuContentView: View {
                 Image(systemName: "folder")
             }
             .buttonStyle(.plain)
-            .help("Show in Finder")
+            .help("在访达中显示")
         }
         .contentShape(Rectangle())
         .onTapGesture { model.open(transfer) }
@@ -119,10 +119,10 @@ struct MenuContentView: View {
 
     private var footer: some View {
         HStack {
-            Button("Clear history") { model.clearHistory() }
+            Button("清空记录") { model.clearHistory() }
                 .disabled(model.recentTransfers.isEmpty)
             Spacer()
-            Button("Quit TinyFerry") { NSApplication.shared.terminate(nil) }
+            Button("退出 TinyFerry") { NSApplication.shared.terminate(nil) }
         }
         .font(.caption)
     }

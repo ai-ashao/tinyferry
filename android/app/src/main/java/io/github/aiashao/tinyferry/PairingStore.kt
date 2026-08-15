@@ -22,11 +22,11 @@ data class PairedReceiver(
                 port = json.getInt("port"),
                 token = json.getString("token").trim(),
             )
-            require(receiver.version == 1) { "Unsupported pairing version" }
-            require(receiver.name.isNotEmpty()) { "Missing receiver name" }
-            require(receiver.host.matches(Regex("^[A-Za-z0-9.:-]+$"))) { "Invalid receiver address" }
-            require(receiver.port in 1..65_535) { "Invalid receiver port" }
-            require(receiver.token.length >= 32) { "Invalid pairing token" }
+            require(receiver.version == 1) { "不支持该配对版本" }
+            require(receiver.name.isNotEmpty()) { "缺少接收端名称" }
+            require(receiver.host.matches(Regex("^[A-Za-z0-9.:-]+$"))) { "接收端地址无效" }
+            require(receiver.port in 1..65_535) { "接收端端口无效" }
+            require(receiver.token.length >= 32) { "配对令牌无效" }
             return receiver
         }
     }

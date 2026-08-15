@@ -37,7 +37,7 @@ class FileSender(private val context: Context) {
 
         val temporary = File.createTempFile("tinyferry-", ".upload", context.cacheDir)
         resolver.openInputStream(uri).use { input ->
-            requireNotNull(input) { "Could not open $displayName" }
+            requireNotNull(input) { "无法打开 $displayName" }
             FileOutputStream(temporary).use { output -> input.copyTo(output) }
         }
         return UploadItem(uri, displayName, mimeType, temporary.length(), temporary)
@@ -52,7 +52,7 @@ class FileSender(private val context: Context) {
             connection.setRequestProperty("Authorization", "Bearer ${receiver.token}")
             val code = connection.responseCode
             if (code != HttpURLConnection.HTTP_OK) {
-                throw IllegalStateException("Mac returned HTTP $code")
+                throw IllegalStateException("Mac 返回了 HTTP $code")
             }
         } finally {
             connection.disconnect()
@@ -95,7 +95,7 @@ class FileSender(private val context: Context) {
             val code = connection.responseCode
             if (code !in 200..299) {
                 val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                throw IllegalStateException("Mac returned HTTP $code${if (detail.isBlank()) "" else ": $detail"}")
+                throw IllegalStateException("Mac 返回了 HTTP $code${if (detail.isBlank()) "" else "：$detail"}")
             }
         } finally {
             connection.disconnect()
@@ -105,7 +105,7 @@ class FileSender(private val context: Context) {
 
     private fun openInput(item: UploadItem, resolver: ContentResolver) =
         item.temporaryFile?.inputStream()
-            ?: requireNotNull(resolver.openInputStream(item.uri)) { "Could not reopen ${item.displayName}" }
+            ?: requireNotNull(resolver.openInputStream(item.uri)) { "无法重新打开 ${item.displayName}" }
 }
 
-class TransferCancelledException : Exception("Transfer cancelled")
+class TransferCancelledException : Exception("已取消传输")

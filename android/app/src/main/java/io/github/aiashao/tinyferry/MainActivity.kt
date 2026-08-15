@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER
         }
         val subtitle = TextView(this).apply {
-            text = "Send files directly to your Mac"
+            text = "直接发送文件到 Mac"
             textSize = 15f
             setTextColor(Color.rgb(100, 116, 139))
             gravity = Gravity.CENTER
@@ -140,24 +140,24 @@ class MainActivity : ComponentActivity() {
         cancelled.set(false)
         isBusy = false
         progressBar.visibility = View.GONE
-        receiverText.text = receiver?.let { "Paired with ${it.name}" } ?: "No Mac paired"
+        receiverText.text = receiver?.let { "已配对 ${it.name}" } ?: "尚未配对 Mac"
 
         if (pendingUris.isNotEmpty()) {
             statusText.text = if (receiver == null) {
-                "Scan the QR code shown by TinyFerry on your Mac before sending."
+                "发送前，请扫描 Mac 上 TinyFerry 显示的二维码。"
             } else {
-                "${pendingUris.size} ${if (pendingUris.size == 1) "file" else "files"} ready to send"
+                "${pendingUris.size} 个文件等待发送"
             }
-            primaryButton.text = if (receiver == null) "Scan Mac QR code" else "Send now"
-            secondaryButton.text = "Cancel"
+            primaryButton.text = if (receiver == null) "扫描 Mac 二维码" else "立即发送"
+            secondaryButton.text = "取消"
         } else {
             statusText.text = if (receiver == null) {
-                "Open TinyFerry on your Mac, then scan its pairing code."
+                "在 Mac 上打开 TinyFerry，然后扫描配对码。"
             } else {
-                "Share a screenshot, photo, video, or file and choose TinyFerry."
+                "分享截图、照片、视频或文件时，选择 TinyFerry 即可发送。"
             }
-            primaryButton.text = if (receiver == null) "Scan Mac QR code" else "Choose files"
-            secondaryButton.text = if (receiver == null) "" else "Pair another Mac"
+            primaryButton.text = if (receiver == null) "扫描 Mac 二维码" else "选择文件"
+            secondaryButton.text = if (receiver == null) "" else "配对其他 Mac"
             secondaryButton.visibility = if (receiver == null) View.GONE else View.VISIBLE
         }
         primaryButton.isEnabled = true
@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
     private fun handleSecondaryAction() {
         if (isBusy) {
             cancelled.set(true)
-            statusText.text = "Cancelling…"
+            statusText.text = "正在取消…"
             secondaryButton.isEnabled = false
             return
         }
@@ -194,7 +194,7 @@ class MainActivity : ComponentActivity() {
     private fun launchScanner() {
         val options = ScanOptions()
             .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            .setPrompt("Scan the TinyFerry code on your Mac")
+            .setPrompt("扫描 Mac 上的 TinyFerry 配对码")
             .setBeepEnabled(false)
             .setOrientationLocked(false)
         options.addExtra(Intents.Scan.SCAN_TYPE, Intents.Scan.MIXED_SCAN)
@@ -203,12 +203,12 @@ class MainActivity : ComponentActivity() {
 
     private fun pairWithPayload(value: String) {
         val receiver = runCatching { PairedReceiver.parse(value) }.getOrElse {
-            Toast.makeText(this, "This is not a valid TinyFerry pairing code.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "这不是有效的 TinyFerry 配对码。", Toast.LENGTH_LONG).show()
             return
         }
 
         cancelled.set(false)
-        showBusy("Checking ${receiver.name}…")
+        showBusy("正在检查 ${receiver.name}…")
         executor.execute {
             runCatching { FileSender(this).checkReceiver(receiver) }
                 .onSuccess {
@@ -218,7 +218,7 @@ class MainActivity : ComponentActivity() {
                     }
                     pairingStore.save(receiver)
                     mainHandler.post {
-                        Toast.makeText(this, "Paired with ${receiver.name}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "已配对 ${receiver.name}", Toast.LENGTH_SHORT).show()
                         renderIdleState()
                         if (pendingUris.isNotEmpty()) startTransfer(receiver)
                     }
@@ -226,7 +226,7 @@ class MainActivity : ComponentActivity() {
                 .onFailure { error ->
                     mainHandler.post {
                         renderIdleState()
-                        statusText.text = "Could not reach ${receiver.name}: ${error.userMessage()}"
+                        statusText.text = "无法连接 ${receiver.name}：${error.userMessage()}"
                     }
                 }
         }
@@ -245,7 +245,7 @@ class MainActivity : ComponentActivity() {
     private fun startTransfer(receiver: PairedReceiver) {
         if (pendingUris.isEmpty()) return
         cancelled.set(false)
-        showBusy("Preparing files…")
+        showBusy("正在准备文件…")
         val uris = pendingUris
         executor.execute {
             val sender = FileSender(this)
@@ -258,7 +258,7 @@ class MainActivity : ComponentActivity() {
 
                 items.forEachIndexed { index, item ->
                     val base = completedBytes
-                    mainHandler.post { statusText.text = "Sending ${index + 1} of ${items.size}: ${item.displayName}" }
+                    mainHandler.post { statusText.text = "正在发送 ${index + 1}/${items.size}：${item.displayName}" }
                     sender.upload(receiver, item, cancelled) { fileBytes ->
                         val progress = (((base + fileBytes).toDouble() / totalBytes) * 1_000).roundToInt().coerceIn(0, 1_000)
                         mainHandler.post { progressBar.progress = progress }
@@ -268,10 +268,10 @@ class MainActivity : ComponentActivity() {
             }.onSuccess {
                 mainHandler.post {
                     progressBar.progress = 1_000
-                    statusText.text = "Sent ${uris.size} ${if (uris.size == 1) "file" else "files"} to ${receiver.name}"
+                    statusText.text = "已向 ${receiver.name} 发送 ${uris.size} 个文件"
                     pendingUris = emptyList()
                     if (isShareFlow) {
-                        Toast.makeText(this, "Sent to ${receiver.name}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "已发送到 ${receiver.name}", Toast.LENGTH_SHORT).show()
                         mainHandler.postDelayed({ finish() }, 900)
                     } else {
                         mainHandler.postDelayed({ renderIdleState() }, 1_200)
@@ -280,8 +280,8 @@ class MainActivity : ComponentActivity() {
             }.onFailure { error ->
                 mainHandler.post {
                     renderIdleState()
-                    statusText.text = if (error is TransferCancelledException) "Transfer cancelled" else "Send failed: ${error.userMessage()}"
-                    primaryButton.text = "Retry"
+                    statusText.text = if (error is TransferCancelledException) "已取消传输" else "发送失败：${error.userMessage()}"
+                    primaryButton.text = "重试"
                 }
             }
             preparedItems.forEach { it.temporaryFile?.delete() }
@@ -290,14 +290,14 @@ class MainActivity : ComponentActivity() {
 
     private fun showBusy(message: String) {
         isBusy = true
-        receiverText.text = pairingStore.load()?.let { "Sending to ${it.name}" } ?: "Pairing Mac"
+        receiverText.text = pairingStore.load()?.let { "正在发送到 ${it.name}" } ?: "正在配对 Mac"
         statusText.text = message
         progressBar.visibility = View.VISIBLE
         progressBar.progress = 0
         primaryButton.isEnabled = false
         secondaryButton.visibility = View.VISIBLE
         secondaryButton.isEnabled = true
-        secondaryButton.text = "Cancel"
+        secondaryButton.text = "取消"
     }
 
     private fun readSharedUris(intent: Intent) {

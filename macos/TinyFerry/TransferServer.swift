@@ -32,7 +32,7 @@ final class TransferServer: @unchecked Sendable {
                 self.listener = listener
                 listener.start(queue: queue)
             } catch {
-                onStateChange?(false, "Could not start: \(error.localizedDescription)")
+                onStateChange?(false, "启动失败：\(error.localizedDescription)")
             }
         }
     }
@@ -49,11 +49,11 @@ final class TransferServer: @unchecked Sendable {
     private func handle(_ state: NWListener.State) {
         switch state {
         case .ready:
-            onStateChange?(true, "Ready to receive on port \(port)")
+            onStateChange?(true, "已就绪，正在端口 \(port) 等待接收")
         case let .failed(error):
-            onStateChange?(false, "Receiver failed: \(error.localizedDescription)")
+            onStateChange?(false, "接收服务出错：\(error.localizedDescription)")
         case .cancelled:
-            onStateChange?(false, "Receiver stopped")
+            onStateChange?(false, "接收服务已停止")
         default:
             break
         }
@@ -131,7 +131,7 @@ private final class UploadSession: @unchecked Sendable {
             if let error { fail(status: 500, message: error.localizedDescription); return }
             if isComplete {
                 if request?.method == "POST", receivedBytes != expectedBytes {
-                    fail(status: 400, message: "Upload ended before Content-Length bytes were received")
+                    fail(status: 400, message: "文件尚未完整接收，传输已中断")
                 }
                 return
             }
@@ -150,7 +150,7 @@ private final class UploadSession: @unchecked Sendable {
                 guard authorizeAndPrepare(parsed.head) else { return }
                 if !body.isEmpty { writeBody(body) }
             } catch {
-                fail(status: 400, message: "Malformed HTTP request")
+                fail(status: 400, message: "传输请求格式无效")
             }
         } else {
             writeBody(data)
@@ -159,7 +159,7 @@ private final class UploadSession: @unchecked Sendable {
 
     private func authorizeAndPrepare(_ head: HTTPRequestHead) -> Bool {
         guard head.authorizationToken == token else {
-            fail(status: 401, message: "Invalid pairing token")
+            fail(status: 401, message: "配对令牌无效")
             return false
         }
         if head.method == "GET", head.path == "/v1/status" {
@@ -168,19 +168,19 @@ private final class UploadSession: @unchecked Sendable {
             return false
         }
         guard head.method == "POST", head.path == "/v1/files" else {
-            fail(status: 404, message: "Unsupported endpoint")
+            fail(status: 404, message: "不支持该传输接口")
             return false
         }
         guard let length = head.contentLength, length >= 0 else {
-            fail(status: 400, message: "Missing or invalid Content-Length")
+            fail(status: 400, message: "文件大小缺失或无效")
             return false
         }
         guard length <= FileStore.maximumFileSize else {
-            fail(status: 413, message: "File exceeds receiver limit")
+            fail(status: 413, message: "文件超过接收大小限制")
             return false
         }
         guard let encodedName = head.headers["x-tinyferry-name"], !encodedName.isEmpty else {
-            fail(status: 400, message: "Missing filename")
+            fail(status: 400, message: "缺少文件名")
             return false
         }
 
@@ -196,7 +196,7 @@ private final class UploadSession: @unchecked Sendable {
             if length == 0 { finishUpload() }
             return true
         } catch {
-            fail(status: 409, message: "Could not allocate destination file")
+            fail(status: 409, message: "无法创建目标文件")
             return false
         }
     }
@@ -205,7 +205,7 @@ private final class UploadSession: @unchecked Sendable {
         guard request?.method == "POST", !finished else { return }
         let remaining = expectedBytes - receivedBytes
         guard remaining >= 0, Int64(data.count) <= remaining else {
-            fail(status: 400, message: "Body exceeds Content-Length")
+            fail(status: 400, message: "接收到的数据超过声明的文件大小")
             return
         }
         do {
@@ -213,13 +213,13 @@ private final class UploadSession: @unchecked Sendable {
             receivedBytes += Int64(data.count)
             if receivedBytes == expectedBytes { finishUpload() }
         } catch {
-            fail(status: 500, message: "Could not write upload")
+            fail(status: 500, message: "无法写入文件")
         }
     }
 
     private func finishUpload() {
         guard let temporaryURL, let destinationURL else {
-            fail(status: 500, message: "Upload state is incomplete")
+            fail(status: 500, message: "传输状态不完整")
             return
         }
         do {
@@ -232,7 +232,7 @@ private final class UploadSession: @unchecked Sendable {
                 .replacingOccurrences(of: "\"", with: "\\\"")
             respond(status: 201, reason: "Created", json: "{\"ok\":true,\"name\":\"\(encodedName)\"}")
         } catch {
-            fail(status: 500, message: "Could not finalize upload")
+            fail(status: 500, message: "无法完成文件保存")
         }
     }
 
