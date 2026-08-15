@@ -1,5 +1,4 @@
 import Testing
-@testable import TinyFerry
 
 struct FileStoreTests {
     @Test

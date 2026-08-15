@@ -29,8 +29,8 @@ targets:
     platform: macOS
     sources:
       - path: macos/TinyFerryTests
-    dependencies:
-      - target: TinyFerry
+      - path: macos/TinyFerry/FileStore.swift
+      - path: macos/TinyFerry/HTTPRequest.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

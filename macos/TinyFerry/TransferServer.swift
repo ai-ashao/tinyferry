@@ -68,9 +68,7 @@ final class TransferServer: @unchecked Sendable {
             queue: queue,
             onReceive: onReceive,
             onFinish: { [weak self] in
-                self?.queue.async {
-                    self?.sessions[identifier] = nil
-                }
+                self?.sessions[identifier] = nil
             }
         )
         sessions[identifier] = session
