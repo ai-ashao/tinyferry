@@ -99,9 +99,6 @@ struct MenuContentView: View {
                 Text(transfer.displayName)
                     .font(.caption.weight(.medium))
                     .lineLimit(1)
-                Text(transfer.receivedAt, style: .relative)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
             }
             Spacer()
             Button {
