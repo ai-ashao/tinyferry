@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class ReceivePopupController {
+    private let contentSize = NSSize(width: 390, height: 460)
     private var panel: NSPanel?
 
     func show(url: URL) {
@@ -13,8 +14,12 @@ final class ReceivePopupController {
 
         let panel = panel ?? makePanel()
         panel.contentViewController = NSHostingController(rootView: content)
-        position(panel)
         NSApplication.shared.activate(ignoringOtherApps: true)
+        panel.setContentSize(contentSize)
+        panel.contentMinSize = contentSize
+        panel.contentMaxSize = contentSize
+        panel.contentView?.layoutSubtreeIfNeeded()
+        position(panel)
         panel.makeKeyAndOrderFront(nil)
         panel.orderFrontRegardless()
         self.panel = panel
@@ -22,7 +27,7 @@ final class ReceivePopupController {
 
     private func makePanel() -> NSPanel {
         let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 390, height: 460),
+            contentRect: NSRect(origin: .zero, size: contentSize),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -41,18 +46,26 @@ final class ReceivePopupController {
     }
 
     private func position(_ panel: NSPanel) {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else {
+        let mouseLocation = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouseLocation, $0.frame, false) }
+            ?? NSScreen.main
+            ?? NSScreen.screens.first
+        guard let screen else {
             panel.center()
             return
         }
         let visible = screen.visibleFrame
         let frame = panel.frame
-        panel.setFrameOrigin(
-            NSPoint(
-                x: visible.maxX - frame.width - 20,
-                y: visible.maxY - frame.height - 20
-            )
+        let margin: CGFloat = 20
+        let x = min(
+            max(visible.minX + margin, visible.maxX - frame.width - margin),
+            visible.maxX - frame.width
         )
+        let y = min(
+            max(visible.minY, visible.maxY - frame.height - margin),
+            visible.maxY - frame.height
+        )
+        panel.setFrameOrigin(NSPoint(x: x, y: y))
     }
 }
 
