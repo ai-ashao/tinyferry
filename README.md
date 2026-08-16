@@ -22,6 +22,8 @@ TinyFerry is a small, local-first bridge for moving screenshots, photos, videos,
 
 The Mac outbox is intentionally temporary: it keeps references to the original files in memory, clears when the Mac app exits, and removes an item after Android confirms it was saved.
 
+Current implementation status is tracked in [docs/FEATURE_STATUS.md](docs/FEATURE_STATUS.md), system boundaries in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and the wire contract in [docs/protocol.md](docs/protocol.md).
+
 ## Repository layout
 
 ```text

@@ -22,6 +22,8 @@ TinyFerry 是一个轻量、局域网优先的 Android 与 macOS 双向文件传
 
 Mac 待发送列表是临时队列：只在内存中引用原文件，退出 Mac 应用后会清空；Android 保存成功并确认后，对应项目会自动移除。
 
+当前实现状态见 [docs/FEATURE_STATUS.md](docs/FEATURE_STATUS.md)，系统边界见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，传输契约见 [docs/protocol.md](docs/protocol.md)。
+
 ## 仓库结构
 
 ```text
